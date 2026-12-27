@@ -1,0 +1,19 @@
+Finds the lineup with the highest expected runs without simulating any games.
+
+### Scoring a lineup
+
+The Monte Carlo optimizers estimate a lineup's score by simulating lots of games and averaging the results. The best lineups are often only hundredths of a run apart, so it takes a very large number of games to tell them apart.
+
+This optimizer calculates that average directly. At any point in an inning there are only 24 possible situations: 0, 1, or 2 outs, and a runner on or off of each base. Starting with nobody on and nobody out, it updates the probability of each situation batter by batter, adding up the runs, until the inning is all but certain to be over. It also tracks who is likely to lead off the next inning.
+
+It uses the same rules as the Monte Carlo optimizers:
+
+- Hits advance every runner by the number of bases the hit was worth (walks count as singles)
+- Runners don't advance on outs
+- Reaching on an error counts as an out
+
+### Finding the best lineup
+
+If there are 100,000 possible lineups or fewer, it checks all of them, so the result is guaranteed to be the best.
+
+Otherwise, it starts with a random lineup and makes small changes (e.g. swapping two batters), keeping any that help, until no change does. It repeats this from many random starting lineups and returns the best one it found. This isn't guaranteed to be the best possible lineup, but the result shows how many of the searches ended with the same score. If that's most of them, you can be confident in the result. If it's only one or two, try more restarts.

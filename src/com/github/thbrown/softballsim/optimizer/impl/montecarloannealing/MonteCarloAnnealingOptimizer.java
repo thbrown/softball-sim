@@ -57,8 +57,10 @@ public class MonteCarloAnnealingOptimizer implements Optimizer<Result> {
       Result bestResult = null;
       for (Future<Result> future : list) {
         Result compare = future.get();
-        bestResult = bestResult == null || compare.getLineupScore() > bestResult.getLineupScore() ? compare
-            : bestResult;
+        if (bestResult == null || (LOWEST ? compare.getLineupScore() < bestResult.getLineupScore()
+            : compare.getLineupScore() > bestResult.getLineupScore())) {
+          bestResult = compare;
+        }
       }
       return bestResult;
     } catch (Exception e) {

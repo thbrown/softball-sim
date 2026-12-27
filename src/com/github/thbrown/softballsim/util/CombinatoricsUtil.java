@@ -100,7 +100,7 @@ public class CombinatoricsUtil {
   private static int[] getIthPermutation(int size, long i, int[] initialOrder) {
     if (size > 0) { // 1 > 0
       swap(size - 1, (int) (i % size), initialOrder); // io[1], io[0] | io[0], io[0]
-      return getIthPermutation(size - 1, (int) Math.floor(i / size), initialOrder); // 1, 0, [1,0,2] |
+      return getIthPermutation(size - 1, i / size, initialOrder); // 1, 0, [1,0,2] |
     }
     return initialOrder;
   }

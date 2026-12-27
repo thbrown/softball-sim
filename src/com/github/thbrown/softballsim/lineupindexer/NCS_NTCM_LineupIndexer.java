@@ -182,17 +182,55 @@ public class NCS_NTCM_LineupIndexer implements BattingLineupIndexer<StandardBatt
 
   @Override
   public Pair<Long, StandardBattingLineup> getRandomNeighbor(long index) {
-    final int SPREAD = 5;
+    // Split the index into its parts, see getLineup(...)
+    long malePermutationIndex = index % malePermutationCount;
+    long femalePermutationIndex = (index / malePermutationCount) % femalePermutationCount;
+    long slotIndex = index / (malePermutationCount * femalePermutationCount);
 
-    // Don't return the same index that was passed in, that's not a neighbor
-    long offset = 0;
-    do {
-      offset = (long) (SPREAD * 2 * Math.random());
-    } while (offset == 0);
+    // Every neighbor is equally likely. They are produced by one of the following:
+    // 1) Swap two males
+    // 2) Swap two females
+    // 3) Move a pair of consecutive males to a slot that currently holds a single male
+    // 4) Switch which gender bats first
+    int doubleMaleCount = maleCount - femaleCount;
+    long maleSwaps = CombinatoricsUtil.binomial(maleCount, 2);
+    long femaleSwaps = CombinatoricsUtil.binomial(femaleCount, 2);
+    long slotMoves = doubleMaleCount * (femaleCount - doubleMaleCount);
 
-    long newIndex = (index + offset) % this.size;
-    newIndex = newIndex < 0 ? this.size - newIndex : newIndex; // We want negatives to overflow here
+    long choice = ThreadLocalRandom.current().nextLong(maleSwaps + femaleSwaps + slotMoves + 1);
+    if (choice < maleSwaps) {
+      malePermutationIndex = swapRandomPair(maleCount, malePermutationIndex);
+    } else if (choice < maleSwaps + femaleSwaps) {
+      femalePermutationIndex = swapRandomPair(femaleCount, femalePermutationIndex);
+    } else if (choice < maleSwaps + femaleSwaps + slotMoves) {
+      long firstBatterOffset = slotIndex < cutoff ? 0 : cutoff;
+      int[] slots = CombinatoricsUtil.getIthCombination(doubleMaleCount, slotIndex - firstBatterOffset);
+      int[] singleMaleSlots = invertArray(slots, 0, femaleCount - 1);
+      slots[ThreadLocalRandom.current().nextInt(slots.length)] =
+          singleMaleSlots[ThreadLocalRandom.current().nextInt(singleMaleSlots.length)];
+      Arrays.sort(slots);
+      slotIndex = CombinatoricsUtil.getCombinationIndex(slots) + firstBatterOffset;
+    } else {
+      slotIndex = (slotIndex + cutoff) % (cutoff * 2);
+    }
+
+    long newIndex =
+        malePermutationIndex + malePermutationCount * (femalePermutationIndex + femalePermutationCount * slotIndex);
     return Pair.create(newIndex, this.getLineup(newIndex));
+  }
+
+  /**
+   * Swaps two random elements in a permutation and returns the index of the result
+   */
+  private static long swapRandomPair(int size, long permutationIndex) {
+    int[] order = CombinatoricsUtil.getIthPermutation(size, permutationIndex);
+    int randomOne = ThreadLocalRandom.current().nextInt(size);
+    int randomTwo = 0;
+    do {
+      randomTwo = ThreadLocalRandom.current().nextInt(size);
+    } while (randomOne == randomTwo);
+    CombinatoricsUtil.swap(randomOne, randomTwo, order);
+    return CombinatoricsUtil.getPermutationIndex(order);
   }
 
   @Override
