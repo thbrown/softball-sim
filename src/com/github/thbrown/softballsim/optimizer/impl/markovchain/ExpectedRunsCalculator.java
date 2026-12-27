@@ -20,7 +20,8 @@ import com.github.thbrown.softballsim.optimizer.impl.montecarloexhaustive.BasesU
  * 
  * At any point in an inning there are only 24 possible situations (0-2 outs and a runner on or off of
  * each base). We keep the probability of being in each one and update those probabilities batter by
- * batter until it's all but certain that the inning is over.
+ * batter until it's all but certain that the inning is over, or the maximum number of batters is
+ * reached.
  * 
  * Instances are immutable, so they can be shared between threads.
  */
@@ -32,9 +33,6 @@ public class ExpectedRunsCalculator {
 
   // Stop once the chance that the inning is still going is less than this
   private static final double NEGLIGIBLE_PROBABILITY = 1e-12;
-
-  // Only matters if (nearly) nobody in the lineup ever makes an out
-  private static final int MAX_BATTERS_PER_INNING = 1000;
 
   // Indexed by [bases earned by the hit][bases state before the hit]
   private static final int[][] BASES_AFTER_HIT = new int[MAX_BASES + 1][BASES_STATES];
@@ -54,12 +52,18 @@ public class ExpectedRunsCalculator {
   }
 
   private final int innings;
+  private final int maxBattersPerInning;
 
   // Player id to the probability of each outcome, indexed by bases earned (0 is an out)
   private final Map<String, double[]> outcomes = new HashMap<>();
 
-  public ExpectedRunsCalculator(List<DataPlayer> players, int innings) {
+  /**
+   * @param maxBattersPerInning - The inning ends after this many batters, even if there are fewer than
+   *        three outs
+   */
+  public ExpectedRunsCalculator(List<DataPlayer> players, int innings, int maxBattersPerInning) {
     this.innings = innings;
+    this.maxBattersPerInning = maxBattersPerInning;
     for (DataPlayer player : players) {
       double[] outcome = {
           player.getOutCount() + player.getSacCount(),
@@ -120,13 +124,13 @@ public class ExpectedRunsCalculator {
    *        inning
    * @return the expected number of runs scored in the inning
    */
-  private static double playInning(double[][] batters, int leadoff, double[] nextLeadoff) {
+  private double playInning(double[][] batters, int leadoff, double[] nextLeadoff) {
     double[] states = new double[STATES];
     states[0] = 1;
     double runs = 0;
     double inningNotOver = 1;
     int batter = leadoff;
-    for (int i = 0; i < MAX_BATTERS_PER_INNING && inningNotOver > NEGLIGIBLE_PROBABILITY; i++) {
+    for (int i = 0; i < maxBattersPerInning && inningNotOver > NEGLIGIBLE_PROBABILITY; i++) {
       double[] outcome = batters[batter];
       double[] newStates = new double[STATES];
       double thirdOut = 0;
@@ -155,6 +159,7 @@ public class ExpectedRunsCalculator {
       batter = (batter + 1) % batters.length;
       nextLeadoff[batter] += thirdOut;
     }
+    nextLeadoff[batter] += inningNotOver;
     return runs;
   }
 

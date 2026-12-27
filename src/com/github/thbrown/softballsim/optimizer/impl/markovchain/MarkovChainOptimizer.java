@@ -45,8 +45,8 @@ public class MarkovChainOptimizer implements Optimizer<MarkovChainResult> {
       throw new IllegalArgumentException("There are no " + lineupType + " lineups for the players provided");
     }
 
-    ExpectedRunsCalculator calculator =
-        new ExpectedRunsCalculator(indexer.getLineup(0).asList(), parsedArguments.getInnings());
+    ExpectedRunsCalculator calculator = new ExpectedRunsCalculator(indexer.getLineup(0).asList(),
+        parsedArguments.getInnings(), parsedArguments.getMaxBattersPerInning());
     boolean checkAll = indexer.size() <= MAX_LINEUPS_TO_CHECK_ALL;
     long total = checkAll ? indexer.size() : parsedArguments.getRestarts();
     Best best = new Best(parsedArguments.isLowestScore(), total, !checkAll, progressTracker);

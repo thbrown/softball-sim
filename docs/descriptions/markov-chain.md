@@ -14,7 +14,9 @@ It uses the same rules as the Monte Carlo optimizers:
 
 ### What about innings that never end?
 
-There's no limit to how many batters can come up in an inning, but long innings are so unlikely that they barely affect the average. As long as somebody in the lineup makes outs, the probability that the inning is still going keeps shrinking toward zero. The calculation stops once that probability is less than one in a trillion, which leaves out far less than a millionth of a run.
+There's no limit to how many batters can come up in an inning, but long innings are so unlikely that they barely affect the average. As long as somebody in the lineup makes outs, the probability that the inning is still going keeps shrinking toward zero. The calculation stops after 30 batters by default, which you can change with the Batters option.
+
+For typical lineups, where players get on base about half the time, stopping there leaves out less than a ten-thousandth of a run per game. The better the hitters, the more it leaves out: for a lineup that gets on base two thirds of the time, it's about a hundredth of a run.
 
 ### Finding the best lineup
 

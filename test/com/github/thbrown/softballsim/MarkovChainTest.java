@@ -33,8 +33,12 @@ public class MarkovChainTest {
             + "]}]}]}",
         DataStats.class);
     List<DataPlayer> players = Collections.singletonList(stats.getPlayerById("a"));
-    double runs = new ExpectedRunsCalculator(players, 7).getExpectedRuns(new StandardBattingLineup(players));
+    double runs = new ExpectedRunsCalculator(players, 7, 1000).getExpectedRuns(new StandardBattingLineup(players));
     assertEquals(7 * 6, runs, 1e-6);
+
+    // If only one batter is allowed each inning, runs per inning is just the homerun probability
+    double cappedRuns = new ExpectedRunsCalculator(players, 7, 1).getExpectedRuns(new StandardBattingLineup(players));
+    assertEquals(7 * 2.0 / 3, cappedRuns, 1e-9);
   }
 
   @Test
@@ -54,7 +58,7 @@ public class MarkovChainTest {
         }
 
         double standardError = simulated.getStandardDeviation() / Math.sqrt(simulated.getN());
-        double calculated = new ExpectedRunsCalculator(lineup.asList(), 7).getExpectedRuns(lineup);
+        double calculated = new ExpectedRunsCalculator(lineup.asList(), 7, 1000).getExpectedRuns(lineup);
         assertEquals(lineupType + " with " + size + " players", simulated.getMean(), calculated, 5 * standardError);
       }
     }
@@ -66,7 +70,7 @@ public class MarkovChainTest {
     DataStats stats = getStats();
     List<String> players = LineupTypeTestInfo.getInstance().getTestLineup(LineupTypeEnum.STANDARD, 9, stats);
     BattingLineupIndexer<?> indexer = LineupTypeEnum.STANDARD.getLineupIndexer(stats, players);
-    ExpectedRunsCalculator calculator = new ExpectedRunsCalculator(indexer.getLineup(0).asList(), 7);
+    ExpectedRunsCalculator calculator = new ExpectedRunsCalculator(indexer.getLineup(0).asList(), 7, 30);
     double[] scores = LongStream.range(0, indexer.size()).parallel()
         .mapToDouble(i -> calculator.getExpectedRuns(indexer.getLineup(i))).sorted().toArray();
 
