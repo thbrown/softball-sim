@@ -118,6 +118,17 @@ public class CombinatoricsUtilTest {
   }
 
   @Test
+  public void permutationRoundTripForLongLineups() {
+    for (int length = 13; length < 20; length++) {
+      long count = CombinatoricsUtil.factorial(length);
+      for (long i = count - 1; i > 0; i -= count / 1000 + 1) {
+        assertEquals(length + " players", i,
+            CombinatoricsUtil.getPermutationIndex(CombinatoricsUtil.getIthPermutation(length, i)));
+      }
+    }
+  }
+
+  @Test
   public void getOrderOfElementsInList() {
     List<String> original = Arrays.asList(new String[] {"B", "A", "F", "D", "E", "C"});
     List<String> shuffled = Arrays.asList(new String[] {"A", "B", "C", "D", "E", "F"});

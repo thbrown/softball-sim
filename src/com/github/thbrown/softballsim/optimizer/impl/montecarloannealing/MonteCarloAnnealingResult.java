@@ -14,7 +14,7 @@ public class MonteCarloAnnealingResult extends Result {
   }
 
   public MonteCarloAnnealingResult(long duration) {
-    super(OptimizerEnum.MONTE_CARLO_EXHAUSTIVE, null, 0, 0, 0, 0, ResultStatusEnum.ESTIMATE, null,
+    super(OptimizerEnum.MONTE_CARLO_ANNEALING, null, 0, 0, 0, 0, ResultStatusEnum.ESTIMATE, null,
         duration);
   }
 }

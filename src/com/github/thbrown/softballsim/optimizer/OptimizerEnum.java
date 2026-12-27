@@ -24,6 +24,7 @@ import com.github.thbrown.softballsim.lineupindexer.LineupTypeEnum;
 import com.github.thbrown.softballsim.optimizer.gson.OptimizerDefinition;
 import com.github.thbrown.softballsim.optimizer.impl.montecarloexhaustive.MonteCarloExhaustiveOptimizer;
 import com.github.thbrown.softballsim.optimizer.impl.sortbyaverage.SortByAverageOptimizer;
+import com.github.thbrown.softballsim.optimizer.impl.markovchain.MarkovChainOptimizer;
 import com.github.thbrown.softballsim.optimizer.impl.montecarloadaptive.MonteCarloAdaptiveOptimizer;
 import com.github.thbrown.softballsim.optimizer.impl.montecarloannealing.MonteCarloAnnealingOptimizer;
 import com.github.thbrown.softballsim.optimizer.impl.expectedvalue.ExpectedValueOptimizer;
@@ -42,7 +43,8 @@ public enum OptimizerEnum {
   MONTE_CARLO_ADAPTIVE(1, new MonteCarloAdaptiveOptimizer()),
   MONTE_CARLO_ANNEALING(2, new MonteCarloAnnealingOptimizer()),
   EXPECTED_VALUE(3, new ExpectedValueOptimizer()),
-  SORT_BY_AVERAGE(4, new SortByAverageOptimizer());
+  SORT_BY_AVERAGE(4, new SortByAverageOptimizer()),
+  MARKOV_CHAIN(5, new MarkovChainOptimizer());
 
   private final int id;
   private final Optimizer<? extends Result> optimizerImplementation;

@@ -161,9 +161,11 @@ public class DataPlayer {
     this.errorCount = zeroIfNull(results.get("E"));
     this.fcCount = zeroIfNull(results.get("FC"));
 
-    // "êž°" and "\u2588" are both different encodings for the backward K unicode character
-    this.strikeoutCount =
-        zeroIfNull(results.get("K")) + zeroIfNull(results.get("Ʞ")) + zeroIfNull(results.get("\uA7B0"));
+    // A called third strike (backward K) is "\uA7B0". Stats read with a windows-1252 charset instead of
+    // UTF-8 will have that same character mangled into three others. These are escaped so they can't
+    // become the same string (and get counted twice) depending on the encoding used to compile this.
+    this.strikeoutCount = zeroIfNull(results.get("K")) + zeroIfNull(results.get("\uA7B0"))
+        + zeroIfNull(results.get("\u00EA\u017E\u00B0"));
     this.sacCount = zeroIfNull(results.get("SAC"));
     this.walkCount = zeroIfNull(results.get("BB"));
     this.singleCount = zeroIfNull(results.get("1B"));

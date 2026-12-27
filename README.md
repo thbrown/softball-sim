@@ -152,7 +152,8 @@ Flags (more command line flags will be available based on which optimizer and da
                                 lineup. Defaults to all players.
  -o,--optimizer <arg>           Required. The optimizer to be used to optimize the lineup. You may specify the
                                 name or the id. Options are [MONTE_CARLO_EXHAUSTIVE - 0, MONTE_CARLO_ADAPTIVE
-                                - 1, MONTE_CARLO_ANNEALING - 2, EXPECTED_VALUE - 3, SORT_BY_AVERAGE - 4].
+                                - 1, MONTE_CARLO_ANNEALING - 2, EXPECTED_VALUE - 3, SORT_BY_AVERAGE - 4,
+                                MARKOV_CHAIN - 5].
  -p,--stats-path <arg>          FILE_SYSTEM: Read. File (or directory with a single file). Path to the stats
                                 file. Default: ./stats/exampleData.json
  -t,--lineup-type <arg>         Type of lineup to be simulated. You may specify the name or the id. Options
@@ -180,6 +181,8 @@ Flags (more command line flags will be available based on which optimizer and da
 - 1 - MONTE_CARLO_ADAPTIVE
 - 2 - MONTE_CARLO_ANNEALING
 - 3 - EXPECTED_VALUE
+- 4 - SORT_BY_AVERAGE
+- 5 - MARKOV_CHAIN
 
 #### Available dataSource Options
 
