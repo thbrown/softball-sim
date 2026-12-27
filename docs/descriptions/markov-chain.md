@@ -20,6 +20,6 @@ For typical lineups, where players get on base about half the time, stopping the
 
 ### Finding the best lineup
 
-If there are 100,000 possible lineups or fewer, it checks all of them, so the result is guaranteed to be the best.
+If there are 100,000 possible lineups or fewer, it checks all of them. The result is guaranteed to be the best, and it includes a histogram of every lineup's score. You can change the limit with the ExhaustiveLimit option.
 
 Otherwise, it starts with a random lineup and makes small changes (e.g. swapping two batters), keeping any that help, until no change does. It repeats this from many random starting lineups and returns the best one it found. This isn't guaranteed to be the best possible lineup, but the result shows how many of the searches ended with the same score. If that's most of them, you can be confident in the result. If it's only one or two, try more restarts.

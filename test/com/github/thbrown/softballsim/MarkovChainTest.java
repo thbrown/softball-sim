@@ -1,11 +1,14 @@
 package com.github.thbrown.softballsim;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 import org.apache.commons.math3.stat.descriptive.SummaryStatistics;
 import org.junit.Test;
@@ -17,9 +20,11 @@ import com.github.thbrown.softballsim.lineup.StandardBattingLineup;
 import com.github.thbrown.softballsim.lineupindexer.BattingLineupIndexer;
 import com.github.thbrown.softballsim.lineupindexer.LineupTypeEnum;
 import com.github.thbrown.softballsim.optimizer.impl.markovchain.ExpectedRunsCalculator;
+import com.github.thbrown.softballsim.optimizer.impl.markovchain.MarkovChainResult;
 import com.github.thbrown.softballsim.optimizer.impl.montecarloexhaustive.HitGenerator;
 import com.github.thbrown.softballsim.optimizer.impl.montecarloexhaustive.MonteCarloGameSimulation;
 import com.github.thbrown.softballsim.util.GsonAccessor;
+import com.github.thbrown.softballsim.util.HistogramUtils;
 
 public class MarkovChainTest {
 
@@ -74,7 +79,17 @@ public class MarkovChainTest {
     double[] scores = LongStream.range(0, indexer.size()).parallel()
         .mapToDouble(i -> calculator.getExpectedRuns(indexer.getLineup(i))).sorted().toArray();
 
-    assertEquals(scores[scores.length - 1], optimize(players, "0").getLineupScore(), 1e-8);
+    MarkovChainResult searched = (MarkovChainResult) optimize(players, "0");
+    assertEquals(scores[scores.length - 1], searched.getLineupScore(), 1e-8);
+    assertNull("Only show a histogram if every lineup was checked", searched.getHistogram());
+
+    // Raise the limit so all of them are checked
+    MarkovChainResult checkedAll = (MarkovChainResult) optimize(players, "0", "-E", String.valueOf(scores.length));
+    assertEquals(scores[scores.length - 1], checkedAll.getLineupScore(), 1e-8);
+    assertEquals(Arrays.stream(scores).boxed()
+        .collect(Collectors.groupingBy(HistogramUtils::getRunsHistogramKey, Collectors.counting())),
+        checkedAll.getHistogram());
+
     assertEquals(scores[0], optimize(players, "0", "-L").getLineupScore(), 1e-8);
   }
 

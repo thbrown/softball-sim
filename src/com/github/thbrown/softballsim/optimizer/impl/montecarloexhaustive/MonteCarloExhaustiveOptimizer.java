@@ -23,6 +23,7 @@ import com.github.thbrown.softballsim.lineup.BattingLineup;
 import com.github.thbrown.softballsim.lineupindexer.BattingLineupIndexer;
 import com.github.thbrown.softballsim.lineupindexer.LineupTypeEnum;
 import com.github.thbrown.softballsim.optimizer.Optimizer;
+import com.github.thbrown.softballsim.util.HistogramUtils;
 import com.github.thbrown.softballsim.util.Logger;
 
 public class MonteCarloExhaustiveOptimizer implements Optimizer<MonteCarloExhaustiveResult> {
@@ -120,7 +121,7 @@ public class MonteCarloExhaustiveOptimizer implements Optimizer<MonteCarloExhaus
       // Logger.log(indexer.getIndex(result.getLineup()) + "\t" + result.getScore());
 
       // Update histogram
-      long key = (long) (result.getScore() * 10);
+      long key = HistogramUtils.getRunsHistogramKey(result.getScore());
       if (histo.containsKey(key)) {
         histo.put(key, histo.get(key) + 1);
       } else {

@@ -1,6 +1,7 @@
 package com.github.thbrown.softballsim.optimizer.impl.markovchain;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -18,6 +19,7 @@ import com.github.thbrown.softballsim.lineup.BattingLineup;
 import com.github.thbrown.softballsim.lineupindexer.BattingLineupIndexer;
 import com.github.thbrown.softballsim.lineupindexer.LineupTypeEnum;
 import com.github.thbrown.softballsim.optimizer.Optimizer;
+import com.github.thbrown.softballsim.util.HistogramUtils;
 
 /**
  * Scores lineups exactly using {@link ExpectedRunsCalculator}. If there are few enough possible
@@ -26,8 +28,8 @@ import com.github.thbrown.softballsim.optimizer.Optimizer;
  */
 public class MarkovChainOptimizer implements Optimizer<MarkovChainResult> {
 
-  private static final long MAX_LINEUPS_TO_CHECK_ALL = 100_000;
-  private static final int LINEUPS_PER_TASK = 1000;
+  private static final int MIN_LINEUPS_PER_TASK = 1000;
+  private static final int MAX_TASKS = 10_000;
   private static final long UPDATE_INTERVAL_MS = 1000;
 
   // Scores this close are the same, any difference is from floating point rounding
@@ -47,17 +49,18 @@ public class MarkovChainOptimizer implements Optimizer<MarkovChainResult> {
 
     ExpectedRunsCalculator calculator = new ExpectedRunsCalculator(indexer.getLineup(0).asList(),
         parsedArguments.getInnings(), parsedArguments.getMaxBattersPerInning());
-    boolean checkAll = indexer.size() <= MAX_LINEUPS_TO_CHECK_ALL;
+    boolean checkAll = indexer.size() <= parsedArguments.getExhaustiveLimit();
     long total = checkAll ? indexer.size() : parsedArguments.getRestarts();
-    Best best = new Best(parsedArguments.isLowestScore(), total, !checkAll, progressTracker);
+    Best best = new Best(parsedArguments.isLowestScore(), total, checkAll, progressTracker);
 
     ExecutorService executor = Executors.newFixedThreadPool(parsedArguments.getThreads());
     try {
       List<Future<?>> futures = new ArrayList<>();
       if (checkAll) {
-        for (long start = 0; start < total; start += LINEUPS_PER_TASK) {
+        long lineupsPerTask = Math.max(MIN_LINEUPS_PER_TASK, total / MAX_TASKS);
+        for (long start = 0; start < total; start += lineupsPerTask) {
           final long first = start;
-          final long last = Math.min(total, start + LINEUPS_PER_TASK);
+          final long last = Math.min(total, start + lineupsPerTask);
           futures.add(executor.submit(() -> {
             for (long i = first; i < last; i++) {
               BattingLineup lineup = indexer.getLineup(i);
@@ -130,18 +133,19 @@ public class MarkovChainOptimizer implements Optimizer<MarkovChainResult> {
 
     private final boolean lowest;
     private final long total;
-    private final boolean countMatches;
+    private final boolean checkAll;
     private final ProgressTracker progressTracker;
 
+    private final Map<Long, Long> histogram = new HashMap<>();
     private BattingLineup lineup;
     private double score;
     private int matches;
     private long completed;
 
-    Best(boolean lowest, long total, boolean countMatches, ProgressTracker progressTracker) {
+    Best(boolean lowest, long total, boolean checkAll, ProgressTracker progressTracker) {
       this.lowest = lowest;
       this.total = total;
-      this.countMatches = countMatches;
+      this.checkAll = checkAll;
       this.progressTracker = progressTracker;
     }
 
@@ -152,6 +156,9 @@ public class MarkovChainOptimizer implements Optimizer<MarkovChainResult> {
     void add(BattingLineup newLineup, double newScore) {
       synchronized (this) {
         completed++;
+        if (checkAll) {
+          histogram.merge(HistogramUtils.getRunsHistogramKey(newScore), 1L, Long::sum);
+        }
         if (lineup == null || isBetter(newScore, score)) {
           lineup = newLineup;
           score = newScore;
@@ -171,7 +178,7 @@ public class MarkovChainOptimizer implements Optimizer<MarkovChainResult> {
 
     synchronized Result toResult(ResultStatusEnum status) {
       return new MarkovChainResult(lineup, score, total, completed, System.currentTimeMillis() - startTimestamp,
-          status, countMatches ? matches : null);
+          status, checkAll ? null : matches, checkAll ? new HashMap<>(histogram) : null);
     }
   }
 
