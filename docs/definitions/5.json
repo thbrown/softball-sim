@@ -2,7 +2,7 @@
   "id": "5",
   "name": "Markov Chain",
   "img": "https://cdn.pixabay.com/photo/2020/03/07/19/16/swiss-francs-4910665_1280.jpg",
-  "shortDescription": "Fast and accurate. Calculates each lineup's expected runs exactly, using a [Markov chain](https://en.wikipedia.org/wiki/Markov_chain) instead of simulating games, then searches for the best lineup. Usually finishes in seconds. This is most likely the optimizer you'll want to use.",
+  "shortDescription": "Fast and accurate. Calculates each lineup's expected runs exactly, using a Markov chain instead of simulating games, then searches for the best lineup. Usually finishes in seconds. This is most likely the optimizer you'll want to use.",
   "longDescriptionFile": "markov-chain.md",
   "supportedLineupTypes": [
     "STANDARD",

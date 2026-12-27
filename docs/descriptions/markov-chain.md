@@ -4,13 +4,17 @@ Finds the lineup with the highest expected runs without simulating any games.
 
 The Monte Carlo optimizers estimate a lineup's score by simulating lots of games and averaging the results. The best lineups are often only hundredths of a run apart, so it takes a very large number of games to tell them apart.
 
-This optimizer calculates that average directly. At any point in an inning there are only 24 possible situations: 0, 1, or 2 outs, and a runner on or off of each base. Starting with nobody on and nobody out, it updates the probability of each situation batter by batter, adding up the runs, until the inning is all but certain to be over. It also tracks who is likely to lead off the next inning.
+This optimizer calculates that average directly, using a [Markov chain](https://en.wikipedia.org/wiki/Markov_chain). At any point in an inning there are only 24 possible situations: 0, 1, or 2 outs, and a runner on or off of each base. Starting with nobody on and nobody out, it updates the probability of each situation batter by batter, adding up the runs, until the inning is all but certain to be over. It also tracks who is likely to lead off the next inning.
 
 It uses the same rules as the Monte Carlo optimizers:
 
 - Hits advance every runner by the number of bases the hit was worth (walks count as singles)
 - Runners don't advance on outs
 - Reaching on an error counts as an out
+
+### What about innings that never end?
+
+There's no limit to how many batters can come up in an inning, but long innings are so unlikely that they barely affect the average. As long as somebody in the lineup makes outs, the probability that the inning is still going keeps shrinking toward zero. The calculation stops once that probability is less than one in a trillion, which leaves out far less than a millionth of a run.
 
 ### Finding the best lineup
 
