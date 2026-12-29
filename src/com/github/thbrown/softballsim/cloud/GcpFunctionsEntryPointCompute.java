@@ -191,7 +191,9 @@ public class GcpFunctionsEntryPointCompute implements HttpFunction {
             .add(new AccessConfig()
               .setName("External NAT")
               .setType("ONE_TO_ONE_NAT")).build())).build())
-      .setScheduling(new Scheduling().setPreemptible(true))
+      // The library doesn't have methods for these yet. Without the second one, instances that Google stops are never deleted.
+      .setScheduling(new Scheduling().setPreemptible(true).setAutomaticRestart(false)
+        .set("provisioningModel", "SPOT").set("instanceTerminationAction", "DELETE"))
       // It is best practice to set the scope to full access (cloud-platform) and control access using IAM
       // https://cloud.google.com/compute/docs/access/service-accounts#accesscopesiam
       .setServiceAccounts(new ImmutableList.Builder<ServiceAccount>()

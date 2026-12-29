@@ -72,7 +72,10 @@ deploy() {
   if "${GCLOUD[@]}" functions deploy "$NAME-$name" --no-gen2 --region="$REGION" --runtime="$RUNTIME" --trigger-http \
     --entry-point="com.github.thbrown.softballsim.cloud.$entry_point" --source="$TEMP/source" \
     --timeout="$timeout" --memory="$memory" --max-instances=10 --allow-unauthenticated \
-    --set-env-vars="PASSWORD_HASH=$PASSWORD_HASH$env" > "$TEMP/$name.log" 2>&1; then
+    --set-env-vars="PASSWORD_HASH=$PASSWORD_HASH$env" > "$TEMP/$name.log" 2>&1 &&
+    # Deploying only warns if this didn't work. Anyone can call the functions, but they check the password.
+    "${GCLOUD[@]}" functions add-iam-policy-binding "$NAME-$name" --region="$REGION" --member=allUsers \
+      --role=roles/cloudfunctions.invoker >> "$TEMP/$name.log" 2>&1; then
     echo "$name: deployed"
   else
     echo "$name: FAILED"
