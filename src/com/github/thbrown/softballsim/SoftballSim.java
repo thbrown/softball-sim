@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.HelpFormatter;
@@ -147,8 +148,9 @@ public class SoftballSim {
 
     // Progress tracker gets it's own thread
     ProgressTracker tracker = new ProgressTracker(existingResult, dataSource, allCmd, stats, optimizer);
+    AtomicReference<Result> lastTracked = new AtomicReference<>();
     Thread progressTrackerThread = new Thread(() -> {
-      tracker.run();
+      lastTracked.set(tracker.run());
     });
 
     // Optimizer gets it's own thread
@@ -180,8 +182,14 @@ public class SoftballSim {
     progressTrackerThread.start();
 
     // Wait for those threads to finish running
-    optimizerThread.join();
+    // The progress tracker stops when the optimization is done, or when it's paused
     progressTrackerThread.join();
+    if (lastTracked.get().getStatus() == ResultStatusEnum.PAUSED && cleanup != null) {
+      // The optimizer would continue until it's done, but cleaning up ends the program
+      cleanup.run();
+      return lastTracked.get();
+    }
+    optimizerThread.join();
 
     // Almost done, just run the cleanup procedure supplied on invocation (if any)
     if (cleanup != null) {
