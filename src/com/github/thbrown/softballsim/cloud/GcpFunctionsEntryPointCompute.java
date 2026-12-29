@@ -35,7 +35,8 @@ import com.google.api.client.googleapis.json.GoogleJsonResponseException;
 public class GcpFunctionsEntryPointCompute implements HttpFunction {
 
   final String MACHINE_TYPE = "e2-highcpu-4";
-  final String SNAPSHOT_NAME = "optimization-base-2";
+  // Always the newest version of this image. It comes with gcloud, everything else is downloaded when an instance starts.
+  final String IMAGE = "projects/debian-cloud/global/images/family/debian-12";
 
   public static final String NAME_KEY = "name";
   public static final String ZONES_KEY = "zones";
@@ -45,8 +46,12 @@ public class GcpFunctionsEntryPointCompute implements HttpFunction {
     try {
       // Setup required variables
       Gson gson = GsonAccessor.getInstance().getCustom();
-      final String HOME_DIRECTORY = Optional.ofNullable(System.getenv("HOME_DIRECTORY"))
-          .orElseThrow(() -> new RuntimeException("HOME_DIRECTORY is not set in the environment"));
+      final String COMPUTE_FUNCTION_ENDPOINT = Optional.ofNullable(System.getenv("COMPUTE_FUNCTION_ENDPOINT"))
+          .orElseThrow(() -> new RuntimeException("COMPUTE_FUNCTION_ENDPOINT is not set in the environment"));
+      final String JAR_LOCATION = Optional.ofNullable(System.getenv("JAR_LOCATION"))
+          .orElseThrow(() -> new RuntimeException("JAR_LOCATION is not set in the environment"));
+      final String JRE_LOCATION = Optional.ofNullable(System.getenv("JRE_LOCATION"))
+          .orElseThrow(() -> new RuntimeException("JRE_LOCATION is not set in the environment"));
       final String PROJECT = Optional.ofNullable(System.getenv("PROJECT"))
           .orElseThrow(() -> new RuntimeException("PROJECT is not set in the environment"));
       final String PASSWORD_HASH = Optional.ofNullable(System.getenv("PASSWORD_HASH"))
@@ -71,8 +76,6 @@ public class GcpFunctionsEntryPointCompute implements HttpFunction {
       if (!pwdHash.equals(PASSWORD_HASH)) {
         throw new RuntimeException("Invalid Password");
       }
-
-      Logger.log("Body: " + map.toString());
 
       // The "-b" flag is a stringified json object. Gson escapes the double quotes,
       // we don't want it to be stringified here.
@@ -123,7 +126,7 @@ public class GcpFunctionsEntryPointCompute implements HttpFunction {
       // TODO: retry on failure?
 
       Operation operation = makeInstance(name, nextZone, PROJECT, MACHINE_TYPE, instanceName,
-          HOME_DIRECTORY, SNAPSHOT_NAME, map, futureZones, pwd);
+          JAR_LOCATION, JRE_LOCATION, COMPUTE_FUNCTION_ENDPOINT, map, futureZones, pwd);
       Logger.log(name + " operation: " + operation.getSelfLink());
 
       // Send the response
@@ -135,37 +138,16 @@ public class GcpFunctionsEntryPointCompute implements HttpFunction {
   }
 
   private Operation makeInstance(String optimizationId, String zone, String project, String machineType,
-      String instanceName, String homeDirectory, String snapshotName, MapWrapper args, String[] futureZones,
+      String instanceName, String jarLocation, String jreLocation, String computeEndpoint, MapWrapper args, String[] futureZones,
       String pwd) throws IOException, GeneralSecurityException {
 
     String stringArgs = CloudUtils.argMapToShellString(args);
     Logger.log("Starting instance: " + instanceName);
 
-    // @formatter:off 
-      String startupScript = new StringBuilder()
-      .append("#!/bin/sh\n")
-      .append("echo running startup script\n")
-      .append("export APP_WRITE_LOG_TO_FILE=true\n")
-      .append("HOME_DIRECTORY=\"" + homeDirectory + "\"\n")
-      .append("for i in 1 2 3 4 5; do\n")
-      .append("  OPTIMIZATION_ID=$(curl http://metadata.google.internal/computeMetadata/v1/instance/attributes/optimization-id -H \"Metadata-Flavor: Google\" --connect-timeout 5 --max-time 10 --retry 5 --retry-delay 0 --retry-max-time 60 -f)\n")
-      .append("  if [ ! -z \"$OPTIMIZATION_ID\" ]; then\n")
-      .append("      break\n")
-      .append("  fi\n")
-      .append("  echo \"Metadata values were not set, retrying in 2 seconds\"\n")
-      .append("  sleep 2\n")
-      .append("done\n")
-      .append("echo \"Optimization Id: $OPTIMIZATION_ID\"\n")
-      .append("cd $HOME_DIRECTORY\n")
-      .append("echo java -jar softball-sim.jar " + stringArgs + "\n")
-      .append("java -jar softball-sim.jar " + stringArgs + "\n")
-      //.append("gcloud logging write my-test-log \"$(tail java.log)\" --severity=NOTICE") // Log for helpful debug info in case of failure
-      .append("echo deleting self" + "\n")
-      .append("gcloud --quiet compute instances delete " + instanceName + " --zone=" + zone + "\n") // Delete the instance after job completes
-      .toString();
+    // Not logged, because the arguments contain an api key
+    String startupScript = getStartupScript(stringArgs, instanceName, zone, jarLocation, jreLocation);
 
-      Logger.log("Startup script: " + startupScript);
-
+    // @formatter:off
       JsonObject jsonObject = new JsonObject();
       for (String key : args.keySet()) {
         jsonObject.add(key, new JsonPrimitive(args.get(key)));
@@ -175,7 +157,6 @@ public class GcpFunctionsEntryPointCompute implements HttpFunction {
       jsonObject.add(GcpFunctionsEntryPointStart.PASSWORD_KEY, new JsonPrimitive(pwd)); // TODO: this is pretty sloppy, switch to use service accounts
       Gson gson = GsonAccessor.getInstance().getCustom();
       String jsonPayload = gson.toJson(jsonObject);
-      Logger.log("Payload on shutdown " + jsonPayload);
 
       // On shutdown, we'll assume the optimization is incomplete and we'll try to start another compute instance to continue
       // If the optimization is in a terminal state (COMPLETE, ERROR, etc.), this call will not start a new compute instance
@@ -183,7 +164,7 @@ public class GcpFunctionsEntryPointCompute implements HttpFunction {
       .append("#!/bin/sh\n")
       .append("echo running shutdown script\n")
       //.append("killall -9 java")
-      .append("curl -X POST 'https://us-central1-optimum-library-250223.cloudfunctions.net/softball-sim-compute' -N -H 'Content-Type:application/json' --data '" + BashEscape.SHELL_ESCAPE.escape(jsonPayload) + "'\n")
+      .append("curl -X POST '" + computeEndpoint + "' -N -H 'Content-Type:application/json' --data '" + BashEscape.SHELL_ESCAPE.escape(jsonPayload) + "'\n")
       .toString();
 
     Instance instance = new Instance();
@@ -202,7 +183,7 @@ public class GcpFunctionsEntryPointCompute implements HttpFunction {
           .setMode("READ_WRITE")
           .setAutoDelete(true)
           .setDeviceName(instanceName)
-          .setInitializeParams(new AttachedDiskInitializeParams().setSourceSnapshot("global/snapshots/" + snapshotName))).build())
+          .setInitializeParams(new AttachedDiskInitializeParams().setSourceImage(IMAGE))).build())
       .setCanIpForward(false)
       .setNetworkInterfaces(new ImmutableList.Builder<NetworkInterface>()
         .add(new NetworkInterface().setNetwork(String.format("projects/%s/global/networks/default", project))
@@ -224,6 +205,33 @@ public class GcpFunctionsEntryPointCompute implements HttpFunction {
     Compute compute = GcpComputeClientHelper.getComputeInstance();
     return compute.instances().insert(project, zone, instance).execute();
 
+  }
+
+  /**
+   * Downloads java and the optimizer, runs it, and deletes the instance. If anything fails, the
+   * instance is deleted too, and its shutdown script tries again in the next zone.
+   */
+  static String getStartupScript(String stringArgs, String instanceName, String zone, String jarLocation,
+      String jreLocation) {
+    return String.join("\n",
+        "#!/bin/bash",
+        "export APP_WRITE_LOG_TO_FILE=true",
+        "run() {",
+        "  mkdir -p /opt/softball-sim/jre && cd /opt/softball-sim || return 1",
+        "  for i in 1 2 3 4 5; do",
+        "    gcloud storage cp '" + BashEscape.SHELL_ESCAPE.escape(jarLocation) + "' softball-sim.jar &&",
+        "      gcloud storage cp '" + BashEscape.SHELL_ESCAPE.escape(jreLocation) + "' jre.tar.gz &&",
+        "      tar -xzf jre.tar.gz -C jre --strip-components=1 && break",
+        "    echo \"Download failed, retrying in 5 seconds\"",
+        "    sleep 5",
+        "  done",
+        "  echo \"Starting optimizer\"",
+        "  jre/bin/java -jar softball-sim.jar " + stringArgs,
+        "}",
+        "run",
+        "echo \"Optimizer exited with $?, deleting this instance\"",
+        "gcloud --quiet compute instances delete " + instanceName + " --zone=" + zone,
+        "");
   }
 
 }

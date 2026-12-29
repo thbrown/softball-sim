@@ -198,7 +198,7 @@ public class GcpFunctionsEntryPointStart implements HttpFunction {
 
       // TODO: can't we just invoke this directly via some google cloud api? That
       // might simplify
-      Logger.log(name + " sending compute request " + jsonPayload);
+      Logger.log(name + " sending compute request");
       int status = this.sendPost(COMPUTE_FUNCTION_ENDPOINT, jsonPayload);
       Logger.log(name + " compute request status: " + status);
 
