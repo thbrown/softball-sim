@@ -28,24 +28,21 @@ The `softball-sim-compute` function is invoked internally by both the `softball-
 
 ### Deployment
 
-First, do a gradle build, GCP functions does not yet play nicely with proguard, so you'll want to do skip the proguard step of the build (e.g. "./gradlew build -x proguard")
+Commit your change, then run:
 
-Then, from the project root directory, run these commands to deploy each function:
+> deploy/deploy.sh
 
-`gcloud functions deploy softball-sim-compute --entry-point=com.github.thbrown.softballsim.cloud.GcpFunctionsEntryPointCompute --timeout=120 --memory=256 --runtime=java11 --trigger-http --source=build/libs --max-instances=10 --max-instances=10 --set-env-vars HOME_DIRECTORY=/home/softballdotapp,PROJECT=optimum-library-250223,PASSWORD_HASH=<your_pwd_hash>`
+This needs `gcloud` (logged in to an account that may deploy), but not java. It:
 
-`gcloud functions deploy softball-sim-start --entry-point=com.github.thbrown.softballsim.cloud.GcpFunctionsEntryPointStart --timeout=540 --memory=256 --runtime=java11 --trigger-http --source=build/libs --allow-unauthenticated --max-instances=10 --set-env-vars=COMPUTE_FUNCTION_ENDPOINT=https://us-central1-optimum-library-250223.cloudfunctions.net/softball-sim-compute,PASSWORD_HASH=<your_pwd_hash>`
+1. Tests and builds the jar in Google Cloud Build
+2. Saves it in the `softball-sim-releases` bucket, under the name of the commit
+3. Deploys that jar to all four functions
 
-`gcloud functions deploy softball-sim-query --entry-point=com.github.thbrown.softballsim.cloud.GcpFunctionsEntryPointQuery --timeout=20 --memory=256 --runtime=java11 --trigger-http --source=build/libs --allow-unauthenticated --max-instances=10 --set-env-vars=PASSWORD_HASH=<your_pwd_hash>`
+There's no disk snapshot to maintain. Each compute instance starts from Google's Debian image and downloads java and the same jar that the functions run.
 
-`gcloud functions deploy softball-sim-pause --entry-point=com.github.thbrown.softballsim.cloud.GcpFunctionsEntryPointPause --timeout=20 --memory=256 --runtime=java11 --trigger-http --source=build/libs --allow-unauthenticated --max-instances=10 --set-env-vars=PASSWORD_HASH=<your_pwd_hash>`
+To roll back, deploy a commit that was built before: `deploy/deploy.sh <commit>`
 
-### Other Setup
-
-The softball-sim-compute function above defers to a new cloud compute instance after a short time. This requires setting up a snapshot to serve as a disk image for newly created compute instances. The snapshot should be named whatever the value of GcpFunctionsEntryPointCompute.SNAPSHOT_NAME is (currently "optimization-base-2"). The snapshot should contain softball-sim.jar in the home directory and the jar should have execution permissions:
-
-> wget https://github.com/thbrown/softball-sim/releases/download/v1.0/softball-sim.jar
-> chmod +x softball-sim.jar
+To try a change without touching what softball.app uses, deploy a separate copy of the functions: `NAME=sim-test deploy/deploy.sh`
 
 ### Testing
 

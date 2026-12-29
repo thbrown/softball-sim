@@ -80,6 +80,11 @@ public final class ProgressTracker {
       // of the system. This messes up completion time estimates. If this is the final
       // result though, record it anyway.
       if (oldResult.getElapsedTimeMs() == updatedResult.getElapsedTimeMs()) {
+        if (updatedResult.getStatus().isTerminal()) {
+          synchronized (this) {
+            this.mostRecentResult = updatedResult;
+          }
+        }
         return;
       }
 

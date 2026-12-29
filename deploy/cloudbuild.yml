@@ -1,0 +1,10 @@
+# Tests and builds the optimizer, then puts the jar where deploy.sh expects it
+steps:
+  - name: gradle:7.5.1-jdk17
+    entrypoint: gradle
+    args: ['--no-daemon', 'jar', 'test', '-x', 'spotlessApply']
+  - name: gcr.io/cloud-builders/gsutil
+    args: ['cp', 'build/libs/softball-sim.jar', '${_JAR_LOCATION}']
+substitutions:
+  _JAR_LOCATION: ''
+timeout: 1200s
